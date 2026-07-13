@@ -1,7 +1,10 @@
-package com.example.slideshowlockapp
+package com.example.slideshowkioskapp
 
 import android.net.Uri
 import android.os.Bundle
+import android.content.Context
+import android.content.ComponentName
+import android.app.admin.DevicePolicyManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -26,13 +29,97 @@ import androidx.compose.ui.graphics.Color
 import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.foundation.Image
 
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.activity.compose.BackHandler
 
 class MainActivity : ComponentActivity() {
     private val viewModel: AppViewModel by viewModels()
+
+    private var topOverlayView: android.view.View? = null
+    private var bottomOverlayView: android.view.View? = null
+    private var isOverlayAdded = false
+
+    private fun showOverlay() {
+        if (!android.provider.Settings.canDrawOverlays(this)) {
+            val intent = android.content.Intent(
+                android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                android.net.Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
+            return
+        }
+
+        if (!isOverlayAdded) {
+            val windowManager = getSystemService(android.content.Context.WINDOW_SERVICE) as android.view.WindowManager
+            
+            val heightPx = android.util.TypedValue.applyDimension(
+                android.util.TypedValue.COMPLEX_UNIT_DIP, 100f, resources.displayMetrics
+            ).toInt()
+
+            // Top Overlay
+            topOverlayView = android.view.View(this).apply {
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                setOnTouchListener { _, _ -> true } // Block touches to status bar area
+            }
+            val topParams = android.view.WindowManager.LayoutParams(
+                android.view.WindowManager.LayoutParams.MATCH_PARENT,
+                heightPx,
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) 
+                    android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                else 
+                    @Suppress("DEPRECATION") android.view.WindowManager.LayoutParams.TYPE_PHONE,
+                android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                android.graphics.PixelFormat.TRANSPARENT
+            ).apply { gravity = android.view.Gravity.TOP }
+            
+            windowManager.addView(topOverlayView, topParams)
+
+            // Bottom Overlay
+            bottomOverlayView = android.view.View(this).apply {
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                setOnTouchListener { _, _ -> true } // Block touches to navigation bar area
+            }
+            val bottomParams = android.view.WindowManager.LayoutParams(
+                android.view.WindowManager.LayoutParams.MATCH_PARENT,
+                heightPx,
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) 
+                    android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                else 
+                    @Suppress("DEPRECATION") android.view.WindowManager.LayoutParams.TYPE_PHONE,
+                android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                android.graphics.PixelFormat.TRANSPARENT
+            ).apply { gravity = android.view.Gravity.BOTTOM }
+
+            windowManager.addView(bottomOverlayView, bottomParams)
+
+            isOverlayAdded = true
+        }
+    }
+
+    private fun hideOverlay() {
+        if (isOverlayAdded) {
+            val windowManager = getSystemService(android.content.Context.WINDOW_SERVICE) as android.view.WindowManager
+            topOverlayView?.let { windowManager.removeView(it) }
+            bottomOverlayView?.let { windowManager.removeView(it) }
+            topOverlayView = null
+            bottomOverlayView = null
+            isOverlayAdded = false
+        }
+    }
+
+    private fun setBottomOverlayVisible(visible: Boolean) {
+        bottomOverlayView?.visibility = if (visible) android.view.View.VISIBLE else android.view.View.GONE
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,9 +149,15 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val isLocked by viewModel.isLocked.collectAsState()
+            val isPasswordDialogShowing by viewModel.isPasswordDialogShowing.collectAsState()
+            val allowedApps by SettingsStore.getAllowedApps(this@MainActivity).collectAsState(initial = emptyList())
 
-            LaunchedEffect(isLocked) {
+            LaunchedEffect(isLocked, isPasswordDialogShowing, allowedApps) {
                 val windowInsetsController = WindowCompat.getInsetsController(window, window.decorView)
+                val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+                val adminComponent = ComponentName(this@MainActivity, KioskDeviceAdminReceiver::class.java)
+                val isDeviceOwner = dpm.isDeviceOwnerApp(packageName)
+
                 if (isLocked) {
                     windowInsetsController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                     windowInsetsController.hide(WindowInsetsCompat.Type.systemBars())
@@ -79,39 +172,34 @@ class MainActivity : ComponentActivity() {
                         or android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
                     )
 
-                    try {
-                        startLockTask()
-                        
-                        // Check if Screen Pinning is enabled in device settings
-                        window.decorView.postDelayed({
-                            val am = getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
-                            val isPinned = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-                                am.lockTaskModeState != android.app.ActivityManager.LOCK_TASK_MODE_NONE
-                            } else {
-                                @Suppress("DEPRECATION")
-                                am.isInLockTaskMode
+                    if (isDeviceOwner) {
+                        try {
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                                dpm.setLockTaskFeatures(adminComponent, DevicePolicyManager.LOCK_TASK_FEATURE_NONE)
                             }
-                            
-                            if (!isPinned) {
-                                android.widget.Toast.makeText(
-                                    this@MainActivity,
-                                    "완벽한 잠금을 위해 설정 -> 보안에서 '앱 고정' 또는 '화면 고정' 기능을 활성화해주세요.",
-                                    android.widget.Toast.LENGTH_LONG
-                                ).show()
-                            }
-                        }, 1000)
-                    } catch (e: Exception) {
-                        e.printStackTrace()
+                            val packagesToLock = (listOf(packageName) + allowedApps).toTypedArray()
+                            dpm.setLockTaskPackages(adminComponent, packagesToLock)
+                            startLockTask()
+                        } catch (e: Exception) {
+                            e.printStackTrace()
+                        }
+                    } else {
+                        showOverlay()
+                        setBottomOverlayVisible(!isPasswordDialogShowing)
                     }
                 } else {
                     windowInsetsController.show(WindowInsetsCompat.Type.systemBars())
                     @Suppress("DEPRECATION")
                     window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
 
-                    try {
-                        stopLockTask()
-                    } catch (e: Exception) {
-                        e.printStackTrace()
+                    if (isDeviceOwner) {
+                        try {
+                            stopLockTask()
+                        } catch (e: Exception) {
+                            e.printStackTrace()
+                        }
+                    } else {
+                        hideOverlay()
                     }
                 }
             }
@@ -126,16 +214,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (viewModel.isLocked.value) {
-            val intent = android.content.Intent(this, MainActivity::class.java).apply {
-                addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-            }
-            startActivity(intent)
-        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+        if (dpm.isDeviceOwnerApp(packageName)) {
+            return
+        }
         if (!hasFocus && viewModel.isLocked.value) {
             try {
                 @Suppress("WrongConstant")
@@ -147,15 +233,29 @@ class MainActivity : ComponentActivity() {
                 e.printStackTrace()
             }
 
-            // Post a short delay to bring activity back to front if focus is lost
-            window.decorView.postDelayed({
-                if (viewModel.isLocked.value) {
-                    val intent = android.content.Intent(this, MainActivity::class.java).apply {
-                        addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            // Aggressive Focus Recovery Loop (Brute-force hack for Recents button)
+            var count = 0
+            val handler = android.os.Handler(android.os.Looper.getMainLooper())
+            val runnable = object : Runnable {
+                override fun run() {
+                    if (viewModel.isLocked.value && viewModel.adjustingImageUri.value == null && !hasWindowFocus()) {
+                        try {
+                            val intent = android.content.Intent(this@MainActivity, MainActivity::class.java).apply {
+                                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                            }
+                            startActivity(intent)
+                        } catch (e: Exception) {
+                            e.printStackTrace()
+                        }
+                        
+                        count++
+                        if (count < 10) { // Try every 500ms for up to 5 seconds
+                            handler.postDelayed(this, 500)
+                        }
                     }
-                    startActivity(intent)
                 }
-            }, 100)
+            }
+            handler.postDelayed(runnable, 200)
         }
     }
 }
@@ -195,6 +295,10 @@ fun AppContent(viewModel: AppViewModel) {
                 viewModel.setImages(restoredUris)
             }
         }
+    }
+
+    BackHandler(enabled = isLocked) {
+        // Block back button when locked
     }
 
     Box(
@@ -255,6 +359,9 @@ fun AppContent(viewModel: AppViewModel) {
                     onBack = { 
                         currentScreen = Screen.MAIN 
                         lastInteractionTime = System.currentTimeMillis()
+                    },
+                    onPasswordDialogChange = { showing ->
+                        viewModel.setPasswordDialogShowing(showing)
                     }
                 )
             }
@@ -272,6 +379,8 @@ fun MainScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val allowedApps by SettingsStore.getAllowedApps(context).collectAsState(initial = emptyList())
+    val pm = context.packageManager
     
     val pickMultipleMedia = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
@@ -296,13 +405,60 @@ fun MainScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text("슬라이드쇼 잠금 앱", style = MaterialTheme.typography.headlineMedium)
+        Text("슬라이드쇼 키오스크", style = MaterialTheme.typography.headlineMedium)
         Spacer(modifier = Modifier.height(24.dp))
 
         Button(onClick = {
             pickMultipleMedia.launch(arrayOf("image/*"))
         }) {
             Text("갤러리에서 사진 선택")
+        }
+
+        if (allowedApps.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(16.dp))
+            Text("허용된 앱", style = MaterialTheme.typography.titleMedium)
+            Spacer(modifier = Modifier.height(8.dp))
+            LazyRow(
+                modifier = Modifier.fillMaxWidth().height(100.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(allowedApps) { pkg ->
+                    val appInfo = remember(pkg) {
+                        try {
+                            pm.getApplicationInfo(pkg, 0)
+                        } catch (e: Exception) {
+                            null
+                        }
+                    }
+                    val icon = remember(appInfo) { appInfo?.loadIcon(pm) }
+                    val label = remember(appInfo) { appInfo?.let { pm.getApplicationLabel(it).toString() } ?: "알 수 없음" }
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .width(80.dp)
+                            .clickable {
+                                val intent = pm.getLaunchIntentForPackage(pkg)
+                                if (intent != null) {
+                                    context.startActivity(intent)
+                                }
+                            }
+                    ) {
+                        if (icon != null) {
+                            Image(
+                                bitmap = icon.toBitmap().asImageBitmap(),
+                                contentDescription = label,
+                                modifier = Modifier.size(48.dp)
+                            )
+                        } else {
+                            Box(modifier = Modifier.size(48.dp).background(Color.Gray))
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(label, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    }
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -398,3 +554,4 @@ fun MainScreen(
         }
     }
 }
+

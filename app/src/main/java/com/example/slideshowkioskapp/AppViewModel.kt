@@ -1,4 +1,4 @@
-package com.example.slideshowlockapp
+package com.example.slideshowkioskapp
 
 import android.net.Uri
 import androidx.lifecycle.ViewModel
@@ -16,6 +16,9 @@ class AppViewModel : ViewModel() {
     private val _adjustingImageUri = MutableStateFlow<Uri?>(null)
     val adjustingImageUri: StateFlow<Uri?> = _adjustingImageUri.asStateFlow()
 
+    private val _isPasswordDialogShowing = MutableStateFlow(false)
+    val isPasswordDialogShowing: StateFlow<Boolean> = _isPasswordDialogShowing.asStateFlow()
+
     fun setImages(uris: List<Uri>) {
         _selectedImages.value = uris
     }
@@ -27,4 +30,9 @@ class AppViewModel : ViewModel() {
     fun setAdjustingImage(uri: Uri?) {
         _adjustingImageUri.value = uri
     }
+
+    fun setPasswordDialogShowing(showing: Boolean) {
+        _isPasswordDialogShowing.value = showing
+    }
 }
+

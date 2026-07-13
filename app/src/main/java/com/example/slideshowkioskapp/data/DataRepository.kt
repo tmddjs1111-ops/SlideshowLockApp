@@ -1,4 +1,4 @@
-package com.example.slideshowlockapp.data
+﻿package com.example.slideshowkioskapp.data
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -10,3 +10,4 @@ interface DataRepository {
 class DefaultDataRepository : DataRepository {
   override val data: Flow<List<String>> = flow { emit(listOf("Android")) }
 }
+

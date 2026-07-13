@@ -1,4 +1,4 @@
-package com.example.slideshowlockapp.theme
+﻿package com.example.slideshowkioskapp.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
@@ -34,3 +34,4 @@ val Typography =
     )
     */
   )
+

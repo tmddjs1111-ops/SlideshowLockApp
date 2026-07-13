@@ -1,6 +1,6 @@
-package com.example.slideshowlockapp.ui.main
+﻿package com.example.slideshowkioskapp.ui.main
 
-import com.example.slideshowlockapp.data.DataRepository
+import com.example.slideshowkioskapp.data.DataRepository
 import junit.framework.TestCase.assertEquals
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -25,3 +25,4 @@ class MainScreenViewModelTest {
 private class FakeMyModelRepository : DataRepository {
   override val data: Flow<List<String>> = flow { emit(listOf("Sample")) }
 }
+

@@ -1,4 +1,4 @@
-package com.example.slideshowlockapp
+﻿package com.example.slideshowkioskapp
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -8,7 +8,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
-import com.example.slideshowlockapp.ui.main.MainScreen
+import com.example.slideshowkioskapp.ui.main.MainScreen
 
 @Composable
 fun MainNavigation() {
@@ -25,3 +25,4 @@ fun MainNavigation() {
       },
   )
 }
+

@@ -1,9 +1,9 @@
-package com.example.slideshowlockapp.ui.main
+﻿package com.example.slideshowkioskapp.ui.main
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.slideshowlockapp.data.DataRepository
-import com.example.slideshowlockapp.ui.main.MainScreenUiState.Success
+import com.example.slideshowkioskapp.data.DataRepository
+import com.example.slideshowkioskapp.ui.main.MainScreenUiState.Success
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
@@ -25,3 +25,4 @@ sealed interface MainScreenUiState {
 
   data class Success(val data: List<String>) : MainScreenUiState
 }
+

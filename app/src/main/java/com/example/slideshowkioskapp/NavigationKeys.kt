@@ -1,6 +1,7 @@
-package com.example.slideshowlockapp
+﻿package com.example.slideshowkioskapp
 
 import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 
 @Serializable data object Main : NavKey
+

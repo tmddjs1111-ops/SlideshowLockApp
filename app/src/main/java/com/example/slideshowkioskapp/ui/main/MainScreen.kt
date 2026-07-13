@@ -1,4 +1,4 @@
-package com.example.slideshowlockapp.ui.main
+﻿package com.example.slideshowkioskapp.ui.main
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
@@ -9,8 +9,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
-import com.example.slideshowlockapp.data.DefaultDataRepository
-import com.example.slideshowlockapp.theme.SlideshowLockAppTheme
+import com.example.slideshowkioskapp.data.DefaultDataRepository
+import com.example.slideshowkioskapp.theme.SlideshowLockAppTheme
 
 @Composable
 fun MainScreen(
@@ -53,3 +53,4 @@ fun MainScreenPreview() {
 fun MainScreenPortraitPreview() {
   SlideshowLockAppTheme { MainScreen(listOf("Android")) }
 }
+

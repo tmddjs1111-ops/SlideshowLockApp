@@ -1,4 +1,4 @@
-package com.example.slideshowlockapp.ui.main
+﻿package com.example.slideshowkioskapp.ui.main
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -7,7 +7,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
-/** UI tests for [com.example.slideshowlockapp.ui.main.MainScreen]. */
+/** UI tests for [com.example.slideshowkioskapp.ui.main.MainScreen]. */
 class MainScreenTest {
 
   @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
@@ -24,3 +24,4 @@ class MainScreenTest {
 }
 
 private val FAKE_DATA = listOf("Sample1", "Sample2", "Sample3")
+

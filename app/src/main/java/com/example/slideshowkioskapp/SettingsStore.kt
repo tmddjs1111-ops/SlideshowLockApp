@@ -1,4 +1,4 @@
-package com.example.slideshowlockapp
+package com.example.slideshowkioskapp
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
@@ -19,6 +19,7 @@ object SettingsStore {
     val ANIMATION_SPEED_KEY = intPreferencesKey("animation_speed")
     val ANIMATION_MAX_ZOOM_KEY = androidx.datastore.preferences.core.floatPreferencesKey("animation_max_zoom")
     val SELECTED_IMAGES_KEY = stringPreferencesKey("selected_images_list")
+    val ALLOWED_APPS_KEY = stringPreferencesKey("allowed_apps_list")
 
     fun getPassword(context: Context): Flow<String> = context.dataStore.data.map { it[PASSWORD_KEY] ?: "0000" }
     fun getSlideInterval(context: Context): Flow<Int> = context.dataStore.data.map { it[SLIDESHOW_INTERVAL_KEY] ?: 3 }
@@ -27,6 +28,10 @@ object SettingsStore {
     fun getEnableAnimation(context: Context): Flow<Boolean> = context.dataStore.data.map { it[ENABLE_ANIMATION_KEY] ?: false }
     fun getAnimationSpeed(context: Context): Flow<Int> = context.dataStore.data.map { it[ANIMATION_SPEED_KEY] ?: 60 }
     fun getAnimationMaxZoom(context: Context): Flow<Float> = context.dataStore.data.map { it[ANIMATION_MAX_ZOOM_KEY] ?: 1.15f }
+    fun getAllowedApps(context: Context): Flow<List<String>> = context.dataStore.data.map { 
+        val str = it[ALLOWED_APPS_KEY] ?: ""
+        if (str.isEmpty()) emptyList() else str.split("|||")
+    }
 
     fun getSelectedImages(context: Context): Flow<List<String>> = context.dataStore.data.map { 
         val str = it[SELECTED_IMAGES_KEY] ?: ""
@@ -56,6 +61,9 @@ object SettingsStore {
     }
     suspend fun saveSelectedImages(context: Context, uris: List<String>) {
         context.dataStore.edit { it[SELECTED_IMAGES_KEY] = uris.joinToString("|||") }
+    }
+    suspend fun saveAllowedApps(context: Context, packages: List<String>) {
+        context.dataStore.edit { it[ALLOWED_APPS_KEY] = packages.joinToString("|||") }
     }
 
     fun getCropParams(context: Context, uri: String): Flow<CropParams> = context.dataStore.data.map { preferences ->
@@ -97,3 +105,4 @@ data class CropParams(
         }
     }
 }
+

@@ -1,4 +1,4 @@
-package com.example.slideshowlockapp.theme
+﻿package com.example.slideshowkioskapp.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -48,3 +48,4 @@ fun SlideshowLockAppTheme(
 
   MaterialTheme(colorScheme = colorScheme, typography = Typography, content = content)
 }
+

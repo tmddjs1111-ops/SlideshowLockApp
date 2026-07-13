@@ -1,14 +1,14 @@
-plugins {
+﻿plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
 }
 
 android {
-    namespace = "com.example.slideshowlockapp"
+    namespace = "com.example.slideshowkioskapp"
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.example.slideshowlockapp"
+        applicationId = "com.example.slideshowkioskapp"
         minSdk = 24
         targetSdk = 36
         versionCode = 1
@@ -90,3 +90,4 @@ dependencies {
   implementation("io.coil-kt:coil-compose:2.7.0")
   implementation("androidx.datastore:datastore-preferences:1.1.1")
 }
+

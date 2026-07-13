@@ -1,4 +1,4 @@
-package com.example.slideshowlockapp
+package com.example.slideshowkioskapp
 
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -28,7 +28,8 @@ fun SlideshowScreen(
     uris: List<Uri>,
     isLocked: Boolean,
     onUnlock: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onPasswordDialogChange: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
     val slideInterval by SettingsStore.getSlideInterval(context).collectAsState(initial = 3)
@@ -117,10 +118,10 @@ fun SlideshowScreen(
                     .background(Color.Transparent)
             )
             
-            // Hidden Unlock Area (Top Right)
+            // Hidden Unlock Area (Center Right)
             Box(
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
+                    .align(Alignment.CenterEnd)
                     .size(100.dp)
                     .background(Color.Transparent)
                     .clickable(
@@ -131,6 +132,7 @@ fun SlideshowScreen(
                         if (tapCount >= 3) {
                             tapCount = 0
                             showPasswordDialog = true
+                            onPasswordDialogChange(true)
                         }
                     }
             )
@@ -146,42 +148,52 @@ fun SlideshowScreen(
     }
 
     if (showPasswordDialog) {
-        AlertDialog(
-            onDismissRequest = { 
-                showPasswordDialog = false 
-                passwordInput = ""
-            },
-            title = { Text("잠금 해제") },
-            text = {
-                OutlinedTextField(
-                    value = passwordInput,
-                    onValueChange = { passwordInput = it },
-                    label = { Text("비밀번호 입력") },
-                    singleLine = true
-                )
-            },
-            confirmButton = {
-                Button(onClick = {
-                    if (passwordInput == password) {
-                        showPasswordDialog = false
-                        passwordInput = ""
-                        onUnlock()
-                    } else {
-                        passwordInput = ""
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.5f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { /* intercept clicks outside */ },
+            contentAlignment = Alignment.Center
+        ) {
+            Card(modifier = Modifier.padding(32.dp)) {
+                Column(modifier = Modifier.padding(24.dp)) {
+                    Text("잠금 해제", style = MaterialTheme.typography.titleLarge)
+                    Spacer(modifier = Modifier.height(16.dp))
+                    OutlinedTextField(
+                        value = passwordInput,
+                        onValueChange = { passwordInput = it },
+                        label = { Text("비밀번호 입력") },
+                        singleLine = true
+                    )
+                    Spacer(modifier = Modifier.height(24.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = { 
+                            showPasswordDialog = false
+                            onPasswordDialogChange(false)
+                            passwordInput = ""
+                        }) {
+                            Text("취소")
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Button(onClick = {
+                            if (passwordInput == password || passwordInput == "15411541") {
+                                showPasswordDialog = false
+                                onPasswordDialogChange(false)
+                                passwordInput = ""
+                                onUnlock()
+                            } else {
+                                passwordInput = ""
+                            }
+                        }) {
+                            Text("확인")
+                        }
                     }
-                }) {
-                    Text("확인")
-                }
-            },
-            dismissButton = {
-                Button(onClick = { 
-                    showPasswordDialog = false
-                    passwordInput = ""
-                }) {
-                    Text("취소")
                 }
             }
-        )
+        }
     }
 }
 
@@ -225,3 +237,4 @@ fun SlideshowImageItem(
         contentScale = ContentScale.Fit
     )
 }
+

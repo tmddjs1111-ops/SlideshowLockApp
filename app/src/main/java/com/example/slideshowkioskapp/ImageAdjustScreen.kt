@@ -1,4 +1,4 @@
-package com.example.slideshowlockapp
+﻿package com.example.slideshowkioskapp
 
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -197,3 +197,4 @@ fun ImageAdjustScreen(
         }
     }
 }
+
