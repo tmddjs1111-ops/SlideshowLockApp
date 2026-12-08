@@ -32,15 +32,44 @@
 
 기본 상태에서는 상태바·내비바 위에 투명한 막을 씌우는 방식으로 잠급니다. 완전한 키오스크 잠금을 쓰려면 앱을 Device Owner로 등록합니다.
 
-1. 기기에서 USB 디버깅을 켜고 PC에 연결합니다.
-2. 기기의 Google·삼성 등 **모든 계정을 잠시 삭제**합니다. 계정이 있으면 등록이 실패합니다.
-3. 앱을 설치한 뒤 [`scripts/run_kiosk_setup.bat`](scripts/run_kiosk_setup.bat)을 실행합니다. 직접 하려면:
+[`scripts/`](scripts/) 폴더에 adb가 같이 들어 있어서 **Android Studio나 SDK를 설치하지 않은 윈도우 PC에서도** 바로 등록할 수 있습니다.
+
+| 파일 | 설명 |
+|---|---|
+| `run_kiosk_setup.bat` | 더블클릭하면 Device Owner 등록을 진행하는 스크립트 |
+| `adb.exe`, `AdbWinApi.dll`, `AdbWinUsbApi.dll`, `libwinpthread-1.dll` | Android SDK Platform-Tools 37.0.0의 adb (윈도우용) |
+| `NOTICE.txt` | adb 라이선스 고지 (Apache 2.0 등) |
+
+### 순서
+
+1. **기기 준비**
+   - 설정 → 휴대전화 정보 → 소프트웨어 정보에서 "빌드 번호"를 7번 눌러 개발자 옵션을 켭니다.
+   - 개발자 옵션에서 **USB 디버깅**을 켭니다.
+   - Google·삼성 등 **기기의 모든 계정을 잠시 삭제**합니다. 계정이 남아 있으면 등록이 실패합니다.
+2. **앱 설치**: APK를 기기에 설치합니다. PC에서 설치하려면 `scripts` 폴더에서:
    ```
-   adb shell dpm set-device-owner com.example.slideshowkioskapp/.KioskDeviceAdminReceiver
+   adb install "슬라이드 액자 잠금-debug.apk"
    ```
-4. 등록이 끝나면 계정에 다시 로그인해도 됩니다.
+3. **USB로 PC에 연결**하고, 기기 화면에 뜨는 "USB 디버깅 허용"을 눌러 줍니다.
+4. **`scripts/run_kiosk_setup.bat`을 더블클릭**합니다. `[SUCCESS]`가 나오면 끝입니다.
+   - 직접 명령으로 하려면:
+     ```
+     adb shell dpm set-device-owner com.example.slideshowkioskapp/.KioskDeviceAdminReceiver
+     ```
+5. 등록이 끝나면 계정에 다시 로그인해도 됩니다.
 
 등록 후에는 설정의 "허용된 앱"에 넣은 앱만 잠금 중에 열 수 있습니다.
+
+### 실패할 때
+
+- `Not allowed to set the device owner because there are already some accounts`: 기기에 계정이 남아 있습니다. 설정 → 계정에서 모두 지우고 다시 실행하세요.
+- `no devices/emulators found` 또는 `unauthorized`: USB 케이블과 USB 디버깅 허용 창을 확인하세요. 기기 화면이 켜져 있어야 허용 창이 뜹니다.
+- `Unknown admin` : 앱이 아직 설치되지 않았습니다. 2번을 먼저 하세요.
+- 이미 다른 앱이 Device Owner이면 등록할 수 없습니다. 기기를 초기화해야 합니다.
+
+### Device Owner 해제
+
+Device Owner는 일반적인 방법으로 앱을 지울 수 없습니다. 해제하려면 기기를 공장 초기화하거나, 앱 코드에서 `clearDeviceOwnerApp()`를 호출해야 합니다.
 
 ## 코드 구조
 
