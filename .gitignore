@@ -17,3 +17,6 @@ local.properties
 # Signing keys must never be committed
 *.keystore
 *.jks
+
+# QR distribution output
+dist/

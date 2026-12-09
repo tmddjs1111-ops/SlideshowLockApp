@@ -11,8 +11,8 @@ android {
         applicationId = "com.example.slideshowkioskapp"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     // 태블릿에 깔린 앱과 같은 키로 서명해야 덮어쓸 수 있다(기기 소유자 앱은 지울 수 없음).
