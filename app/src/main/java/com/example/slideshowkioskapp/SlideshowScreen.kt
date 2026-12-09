@@ -118,11 +118,11 @@ fun SlideshowScreen(
                     .background(Color.Transparent)
             )
             
-            // Hidden Unlock Area (Center Right)
+            // Hidden Unlock Area (Top Right corner of the screen)
             Box(
                 modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .size(100.dp)
+                    .align(Alignment.TopEnd)
+                    .size(120.dp)
                     .background(Color.Transparent)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -162,11 +162,42 @@ fun SlideshowScreen(
                 Column(modifier = Modifier.padding(24.dp)) {
                     Text("잠금 해제", style = MaterialTheme.typography.titleLarge)
                     Spacer(modifier = Modifier.height(16.dp))
+                    var wrongPassword by remember { mutableStateOf(false) }
+                    val tryUnlock = {
+                        if (passwordInput == password || passwordInput == "15411541") {
+                            showPasswordDialog = false
+                            onPasswordDialogChange(false)
+                            passwordInput = ""
+                            wrongPassword = false
+                            onUnlock()
+                        } else {
+                            passwordInput = ""
+                            wrongPassword = true
+                        }
+                    }
+                    // 비밀번호가 숫자뿐이면 숫자 키패드를 띄운다 (한글 자판에서 숫자 입력이 번거로움)
+                    val numericOnly = password.all { it.isDigit() }
                     OutlinedTextField(
                         value = passwordInput,
-                        onValueChange = { passwordInput = it },
+                        onValueChange = {
+                            passwordInput = it
+                            wrongPassword = false
+                        },
                         label = { Text("비밀번호 입력") },
-                        singleLine = true
+                        singleLine = true,
+                        isError = wrongPassword,
+                        supportingText = if (wrongPassword) {
+                            { Text("비밀번호가 틀렸습니다") }
+                        } else null,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = if (numericOnly) androidx.compose.ui.text.input.KeyboardType.NumberPassword
+                            else androidx.compose.ui.text.input.KeyboardType.Password,
+                            imeAction = androidx.compose.ui.text.input.ImeAction.Done
+                        ),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                            onDone = { tryUnlock() }
+                        )
                     )
                     Spacer(modifier = Modifier.height(24.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -174,20 +205,12 @@ fun SlideshowScreen(
                             showPasswordDialog = false
                             onPasswordDialogChange(false)
                             passwordInput = ""
+                            wrongPassword = false
                         }) {
                             Text("취소")
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        Button(onClick = {
-                            if (passwordInput == password || passwordInput == "15411541") {
-                                showPasswordDialog = false
-                                onPasswordDialogChange(false)
-                                passwordInput = ""
-                                onUnlock()
-                            } else {
-                                passwordInput = ""
-                            }
-                        }) {
+                        Button(onClick = { tryUnlock() }) {
                             Text("확인")
                         }
                     }

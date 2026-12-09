@@ -248,20 +248,16 @@ fun SettingsScreen(onBack: () -> Unit) {
                 onClick = { showAppDrawer = true },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("홈화면으로 가기")
+                Text("허용할 앱 추가")
             }
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            OutlinedButton(
-                onClick = {
-                    val intent = android.content.Intent(android.provider.Settings.ACTION_SETTINGS)
-                    context.startActivity(intent)
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("안드로이드 설정")
-            }
+
+            Spacer(modifier = Modifier.height(32.dp))
+            HorizontalDivider()
+            Spacer(modifier = Modifier.height(16.dp))
+            MasterSettingsSection()
         }
     }
 }
@@ -312,3 +308,187 @@ fun AppDrawerDialog(onDismiss: () -> Unit, onAppSelected: (String) -> Unit) {
     )
 }
 
+
+/**
+ * 마스터 설정: 마스터 비밀번호를 맞혀야 열린다.
+ * 안에 완전 잠금(기기 소유자) 상태·해제와 홈화면으로 가기가 있다.
+ * 설정 화면을 나가면 다시 닫힌다.
+ */
+@Composable
+fun MasterSettingsSection() {
+    val context = LocalContext.current
+    var unlocked by remember { mutableStateOf(false) }
+    var askPassword by remember { mutableStateOf(false) }
+    var isOwner by remember { mutableStateOf(KioskPolicy.isDeviceOwner(context)) }
+    var confirmRelease by remember { mutableStateOf(false) }
+
+    if (!unlocked) {
+        OutlinedButton(onClick = { askPassword = true }, modifier = Modifier.fillMaxWidth()) {
+            Text("마스터 설정")
+        }
+        if (askPassword) {
+            MasterPasswordDialog(
+                title = "마스터 설정",
+                onDismiss = { askPassword = false },
+                onSuccess = {
+                    askPassword = false
+                    unlocked = true
+                }
+            )
+        }
+        return
+    }
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                Text("마스터 설정", style = MaterialTheme.typography.titleMedium)
+                TextButton(onClick = { unlocked = false }) { Text("닫기") }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text("완전 잠금", style = MaterialTheme.typography.titleSmall)
+            Spacer(modifier = Modifier.height(4.dp))
+            if (isOwner) {
+                Text(
+                    "사용 중 (기기 소유자). 잠금 중에는 홈·최근 앱·알림창으로 다른 앱에 갈 수 없고, 허용된 앱만 열 수 있습니다.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                TextButton(onClick = { confirmRelease = true }) {
+                    Text("기기 소유자 해제 (앱 삭제 전에만)", color = MaterialTheme.colorScheme.error)
+                }
+            } else {
+                Text(
+                    "⚠️ 꺼져 있습니다. 최근 앱 버튼이나 제스처로 다른 앱에 갈 수 있습니다. " +
+                        "완전히 막으려면 기기의 모든 계정을 지운 뒤 PC에서 아래 명령을 한 번 실행하세요.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(KioskPolicy.SETUP_COMMAND, style = MaterialTheme.typography.labelSmall)
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+            OutlinedButton(
+                onClick = {
+                    KioskPolicy.setStatusBarBlocked(context, false)
+                    openOriginalLauncher(context)
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("홈화면으로 가기")
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = {
+                    KioskPolicy.setStatusBarBlocked(context, false)
+                    context.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS))
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("안드로이드 설정")
+            }
+        }
+    }
+
+    if (confirmRelease) {
+        AlertDialog(
+            onDismissRequest = { confirmRelease = false },
+            title = { Text("기기 소유자 해제") },
+            text = { Text("해제하면 완전 잠금이 꺼지고, 다시 켜려면 PC에서 명령을 다시 실행해야 합니다. 해제할까요?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    KioskPolicy.releaseDeviceOwner(context)
+                    isOwner = KioskPolicy.isDeviceOwner(context)
+                    confirmRelease = false
+                }) { Text("해제", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmRelease = false }) { Text("취소") }
+            }
+        )
+    }
+}
+
+private const val MASTER_PASSWORD = "15411541"
+
+/** 마스터 비밀번호를 맞게 넣어야만 onSuccess 를 부른다. */
+@Composable
+fun MasterPasswordDialog(title: String, onDismiss: () -> Unit, onSuccess: () -> Unit) {
+    var input by remember { mutableStateOf("") }
+    var wrong by remember { mutableStateOf(false) }
+    val tryConfirm = {
+        if (input == MASTER_PASSWORD) {
+            onSuccess()
+        } else {
+            input = ""
+            wrong = true
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = input,
+                onValueChange = {
+                    input = it
+                    wrong = false
+                },
+                label = { Text("마스터 비밀번호") },
+                singleLine = true,
+                isError = wrong,
+                supportingText = if (wrong) {
+                    { Text("비밀번호가 틀렸습니다") }
+                } else null,
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword,
+                    imeAction = androidx.compose.ui.text.input.ImeAction.Done
+                ),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                    onDone = { tryConfirm() }
+                )
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { tryConfirm() }) { Text("확인") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("취소") }
+        }
+    )
+}
+
+/**
+ * 이 앱이 아닌 원래 홈 화면(런처)을 연다. 이 앱이 기본 홈으로 고정돼 있으므로
+ * 런처에서 홈 버튼을 누르면 다시 이 앱으로 돌아온다.
+ */
+fun openOriginalLauncher(context: android.content.Context) {
+    val pm = context.packageManager
+    val homeIntent = android.content.Intent(android.content.Intent.ACTION_MAIN)
+        .addCategory(android.content.Intent.CATEGORY_HOME)
+    val launcher = pm.queryIntentActivities(homeIntent, 0)
+        .map { it.activityInfo }
+        .firstOrNull {
+            it.packageName != context.packageName && it.packageName != "com.android.settings"
+        }
+    if (launcher == null) {
+        android.widget.Toast.makeText(context, "원래 홈 화면 앱을 찾지 못했습니다", android.widget.Toast.LENGTH_SHORT).show()
+        return
+    }
+    try {
+        context.startActivity(
+            android.content.Intent(android.content.Intent.ACTION_MAIN)
+                .addCategory(android.content.Intent.CATEGORY_HOME)
+                .setClassName(launcher.packageName, launcher.name)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    } catch (e: Exception) {
+        e.printStackTrace()
+    }
+}

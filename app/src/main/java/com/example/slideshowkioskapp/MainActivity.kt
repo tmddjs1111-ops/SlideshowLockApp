@@ -147,6 +147,9 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        KioskPolicy.ensureDefaultHome(this)
+        KioskPolicy.applyDevicePolicies(this)
+
         setContent {
             val isLocked by viewModel.isLocked.collectAsState()
             val isPasswordDialogShowing by viewModel.isPasswordDialogShowing.collectAsState()
@@ -157,6 +160,13 @@ class MainActivity : ComponentActivity() {
                 val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
                 val adminComponent = ComponentName(this@MainActivity, KioskDeviceAdminReceiver::class.java)
                 val isDeviceOwner = dpm.isDeviceOwnerApp(packageName)
+
+                // 슬라이드쇼(잠금) 중에는 화면이 꺼지지 않게 한다.
+                if (isLocked) {
+                    window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
 
                 if (isLocked) {
                     windowInsetsController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -210,6 +220,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 이 앱으로 돌아오면 알림창을 다시 막는다.
+        KioskPolicy.setStatusBarBlocked(this, true)
+        // 화면 잠금을 나중에 '없음'으로 바꿔도 앱으로 돌아오면 바로 잠금화면을 끈다.
+        KioskPolicy.applyDevicePolicies(this)
     }
 
     override fun onUserLeaveHint() {

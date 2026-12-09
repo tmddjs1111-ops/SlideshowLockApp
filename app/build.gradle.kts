@@ -15,7 +15,26 @@ android {
         versionName = "1.0"
     }
 
+    // 태블릿에 깔린 앱과 같은 키로 서명해야 덮어쓸 수 있다(기기 소유자 앱은 지울 수 없음).
+    // 원래 PC의 debug.keystore 를 프로젝트 폴더에 original-debug.keystore 로 두면 그 키를 쓴다.
+    val originalDebugKeystore = rootProject.file("original-debug.keystore")
+    signingConfigs {
+        if (originalDebugKeystore.exists()) {
+            create("originalDebug") {
+                storeFile = originalDebugKeystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (originalDebugKeystore.exists()) {
+                signingConfig = signingConfigs.getByName("originalDebug")
+            }
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
